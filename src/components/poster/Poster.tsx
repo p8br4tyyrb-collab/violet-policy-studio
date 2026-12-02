@@ -40,7 +40,7 @@ interface Segment {
   cols: Column[];
 }
 
-function segments(columns: Column[]): Segment[] {
+export function segments(columns: Column[]): Segment[] {
   const out: Segment[] = [];
   for (const col of columns) {
     const g = col.group.trim();
@@ -51,7 +51,7 @@ function segments(columns: Column[]): Segment[] {
   return out;
 }
 
-function HeadCell({ col }: { col: Column }) {
+export function HeadCell({ col }: { col: Column }) {
   return (
     <>
       {col.title}

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { PosterData } from "@/lib/poster-data";
-import { Poster } from "./Poster";
+import type { AnyPoster } from "@/lib/poster-templates";
+import { AnyPosterView } from "./AnyPosterView";
 
 const DESIGN_WIDTH = 1280;
 
 /** Shows the fixed-width poster scaled down to the available width. */
-export function PosterPreview({ data }: { data: PosterData }) {
+export function PosterPreview({ data }: { data: AnyPoster }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const posterRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.3);
@@ -29,7 +29,7 @@ export function PosterPreview({ data }: { data: PosterData }) {
   return (
     <div ref={boxRef} className="w-full overflow-hidden rounded-lg bg-card shadow-soft" style={{ height: height * scale }}>
       <div style={{ width: DESIGN_WIDTH, transform: `scale(${scale})`, transformOrigin: "top left" }}>
-        <Poster ref={posterRef} data={data} />
+        <AnyPosterView ref={posterRef} data={data} />
       </div>
     </div>
   );

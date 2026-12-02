@@ -8,8 +8,10 @@ import {
   deleteRow,
   setCell,
   setColumn,
+  setRowTone,
   type CellStyle,
   type PosterTable,
+  type RowTone,
 } from "@/lib/poster-data";
 import { cn } from "@/lib/utils";
 
@@ -19,34 +21,78 @@ const STYLES: Array<{ value: CellStyle; label: string }> = [
   { value: "note", label: "斜体标注" },
 ];
 
+const TONES: Array<{ value: RowTone | null; label: string }> = [
+  { value: null, label: "普通行" },
+  { value: "gold", label: "金色行" },
+  { value: "red", label: "亮红行" },
+  { value: "deep", label: "深红行" },
+];
+
+const TONE_CLASS: Record<RowTone, string> = {
+  gold: "bg-row-gold font-bold text-row-gold-foreground",
+  red: "bg-row-red font-bold text-row-on",
+  deep: "bg-row-deep font-bold text-row-on",
+};
+
 const inputBase =
   "h-10 w-24 rounded-md border border-input bg-card px-1.5 text-center text-base outline-hidden focus:border-ring focus:ring-2 focus:ring-ring/30";
 const stickyCell = "sticky left-0 z-10 bg-muted px-1.5 text-xs font-medium text-muted-foreground";
 
-export function TableEditor({ table, onChange }: { table: PosterTable; onChange: (t: PosterTable) => void }) {
+/** rowTones: the template highlights whole rows (red sheet) instead of single cells (purple flyer). */
+export function TableEditor({
+  table,
+  onChange,
+  rowTones = false,
+}: {
+  table: PosterTable;
+  onChange: (t: PosterTable) => void;
+  rowTones?: boolean;
+}) {
   const [sel, setSel] = useState<{ r: number; c: number } | null>(null);
   const selected = sel ? table.rows[sel.r]?.cells[sel.c] : undefined;
+  const selectedRow = sel ? table.rows[sel.r] : undefined;
   const colName = (i: number) => (table.columns[i]?.title ?? "").replace(/\s+/g, "") || `第${i + 1}列`;
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-muted-foreground">{selected ? "选中单元格样式" : "点选一个单元格可设置样式"}</span>
-        <div className="flex gap-1">
-          {STYLES.map((s) => (
-            <Button
-              key={s.value}
-              type="button"
-              size="sm"
-              variant={selected?.style === s.value ? "default" : "outline"}
-              disabled={!selected}
-              onClick={() => sel && onChange(setCell(table, sel.r, sel.c, { style: s.value }))}
-            >
-              {s.label}
-            </Button>
-          ))}
+      {rowTones ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">{selectedRow ? `第${(sel?.r ?? 0) + 1}行颜色` : "点选一行可设置整行颜色"}</span>
+          <div className="flex flex-wrap gap-1">
+            {TONES.map((t) => (
+              <Button
+                key={t.label}
+                type="button"
+                size="sm"
+                variant={selectedRow && (selectedRow.tone ?? null) === t.value ? "default" : "outline"}
+                disabled={!selectedRow}
+                onClick={() => sel && onChange(setRowTone(table, sel.r, t.value))}
+              >
+                {t.label}
+              </Button>
+            ))}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">{selected ? "选中单元格样式" : "点选一个单元格可设置样式"}</span>
+          <div className="flex gap-1">
+            {STYLES.map((s) => (
+              <Button
+                key={s.value}
+                type="button"
+                size="sm"
+                variant={selected?.style === s.value ? "default" : "outline"}
+                disabled={!selected}
+                onClick={() => sel && onChange(setCell(table, sel.r, sel.c, { style: s.value }))}
+              >
+                {s.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+  
+      )}
 
       <div className="overflow-x-auto rounded-lg border border-border bg-muted/40">
         <table className="border-separate border-spacing-1">
@@ -151,8 +197,9 @@ export function TableEditor({ table, onChange }: { table: PosterTable; onChange:
                     <input
                       className={cn(
                         inputBase,
-                        cell.style === "highlight" && "bg-cell-highlight font-bold text-cell-highlight-foreground",
-                        cell.style === "note" && "italic text-cell-note",
+                        !rowTones && cell.style === "highlight" && "bg-cell-highlight font-bold text-cell-highlight-foreground",
+                        !rowTones && cell.style === "note" && "italic text-cell-note",
+                        rowTones && r.tone && TONE_CLASS[r.tone],
                         sel?.r === ri && sel.c === ci && "border-ring ring-2 ring-ring/40",
                       )}
                       value={cell.text}

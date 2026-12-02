@@ -15,9 +15,13 @@ export interface Column {
   weight: number;
 }
 
+/** Whole-row emphasis, used by templates that highlight rows instead of single cells. */
+export type RowTone = "gold" | "red" | "deep";
+
 export interface Row {
   id: string;
   cells: Cell[];
+  tone?: RowTone;
 }
 
 export interface PosterTable {
@@ -47,6 +51,8 @@ export interface Benefit {
 }
 
 export interface PosterData {
+  /** Absent on posters saved before a second template existed. */
+  template?: "purple";
   titleLeft: string;
   titleRight: string;
   showTrophy: boolean;
@@ -113,9 +119,20 @@ export function setColumn(table: PosterTable, index: number, patch: Partial<Colu
   return { ...table, columns: table.columns.map((c, i) => (i !== index ? c : { ...c, ...patch })) };
 }
 
-/** Deep copy with fresh ids, used when a saved poster is duplicated into a new template. */
-export function clonePoster(data: PosterData): PosterData {
-  return JSON.parse(JSON.stringify(data)) as PosterData;
+export function setRowTone(table: PosterTable, index: number, tone: RowTone | null): PosterTable {
+  return {
+    ...table,
+    rows: table.rows.map((r, i) => {
+      if (i !== index) return r;
+      const { tone: _old, ...rest } = r;
+      return tone ? { ...rest, tone } : rest;
+    }),
+  };
+}
+
+/** Deep copy, used when a saved poster is loaded or duplicated into a new template. */
+export function clonePoster<T>(data: T): T {
+  return JSON.parse(JSON.stringify(data)) as T;
 }
 
 type RawCell = string | [string, CellStyle];
