@@ -93,7 +93,7 @@ export function TableEditor({
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-muted/40">
+     <div className="overflow-x-auto touch-pan-x max-w-full rounded-lg border border-border bg-muted/40">
         <table className="border-separate border-spacing-1">
           <thead>
             <tr>
