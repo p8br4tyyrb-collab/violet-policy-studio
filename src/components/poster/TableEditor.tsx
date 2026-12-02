@@ -94,7 +94,7 @@ export function TableEditor({
       )}
 
      <div className="overflow-x-auto touch-pan-x max-w-full rounded-lg border border-border bg-muted/40">
-        <table className="border-separate border-spacing-1">
+        <table className="min-w-max border-separate border-spacing-1">
           <thead>
             <tr>
               <th className={stickyCell}>表头</th>
