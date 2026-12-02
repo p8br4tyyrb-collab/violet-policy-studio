@@ -91,7 +91,6 @@ export function TableEditor({
             ))}
           </div>
         </div>
-  
       )}
 
       <div className="overflow-x-auto rounded-lg border border-border bg-muted/40">

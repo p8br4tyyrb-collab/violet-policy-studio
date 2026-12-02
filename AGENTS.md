@@ -33,3 +33,5 @@ use the editor.
 - Poster renders as DOM at a fixed 1280px design width (`src/components/poster/Poster.tsx`, styles under `.poster` in `src/styles.css`) and is CSS-scaled for preview; why: one layout for preview and export.
 - Export uses `html2canvas-pro` on an off-screen unscaled copy; poster CSS avoids background-clip:text, filters, inline SVG and symbol glyphs (shapes are CSS-drawn); why: those break or differ in canvas export and on iOS.
 - Poster data shape and pure table operations live in `src/lib/poster-data.ts`; saved templates use localStorage via `src/lib/poster-storage.ts` (user chose no sign-in); Lovable Cloud is enabled but unused.
+- Each poster template has its own data shape, default content, poster component and editor, registered in `src/lib/poster-templates.ts`; data without a `template` field is the purple one; why: posters saved before more templates existed must still load.
+- The working copy is kept per template (`poster-workspace-v2` in localStorage); why: switching templates must not discard edits.

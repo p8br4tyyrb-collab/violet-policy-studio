@@ -2,16 +2,19 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Copy, Eye, FileImage, FolderOpen, Loader2, Printer, RotateCcw, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { AnyPosterView } from "@/components/poster/AnyPosterView";
 import { Editor } from "@/components/poster/Editor";
-import { Poster } from "@/components/poster/Poster";
+import { RedEditor } from "@/components/poster/RedEditor";
 import { PosterPreview } from "@/components/poster/PosterPreview";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { clonePoster, createDefaultPoster, type PosterData } from "@/lib/poster-data";
+import { clonePoster } from "@/lib/poster-data";
 import { deliverFile, renderPosterPng, type ExportKind } from "@/lib/poster-export";
-import { deletePoster, duplicatePoster, listPosters, loadDraft, saveDraft, savePoster, type SavedPoster } from "@/lib/poster-storage";
+import { deletePoster, duplicatePoster, listPosters, loadWorkspace, savePoster, saveWorkspace, type SavedPoster } from "@/lib/poster-storage";
+import { defaultWork, defaultWorkspace, isRed, templateLabel, templateOf, TEMPLATES, type AnyPoster, type TemplateId, type Work } from "@/lib/poster-templates";
+import { cn } from "@/lib/utils";
 
 const TITLE = "保险宣传图智能生成器";
 const DESCRIPTION = "在线编辑保险宣传图：修改标题、数据表和权益说明，实时预览，一键导出高清 PNG 长图或 A4 打印图。";
@@ -30,8 +33,6 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const DEFAULT_NAME = "太平优享一生年金";
-
 interface Result {
   blob: Blob;
   url: string;
@@ -40,9 +41,20 @@ interface Result {
 }
 
 function Index() {
-  const [data, setData] = useState<PosterData>(createDefaultPoster);
-  const [name, setName] = useState(DEFAULT_NAME);
-  const [currentId, setCurrentId] = useState<string | null>(null);
+  // Each template keeps its own working copy, so switching templates loses nothing.
+  const [active, setActive] = useState<TemplateId>("purple");
+  const [work, setWork] = useState<Record<TemplateId, Work>>(defaultWorkspace);
+  const { data, name, currentId } = work[active];
+  const patchCurrent = (patch: Partial<Work>) => setWork((w) => ({ ...w, [active]: { ...w[active], ...patch } }));
+  const patchData = (patch: Partial<AnyPoster>) =>
+    setWork((w) => ({ ...w, [active]: { ...w[active], data: { ...w[active].data, ...patch } as AnyPoster } }));
+  const setName = (value: string) => patchCurrent({ name: value });
+  /** Opens a poster in the template it belongs to. */
+  const open = (next: Work) => {
+    const t = templateOf(next.data);
+    setWork((w) => ({ ...w, [t]: next }));
+    setActive(t);
+  };
   const [ready, setReady] = useState(false);
   const [library, setLibrary] = useState<SavedPoster[]>([]);
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -53,19 +65,18 @@ function Index() {
 
   // Restore the last working copy from this device after hydration.
   useEffect(() => {
-    const draft = loadDraft();
-    if (draft) {
-      setData(draft.data);
-      setName(draft.name);
-      setCurrentId(draft.currentId);
+    const saved = loadWorkspace();
+    if (saved) {
+      setWork((w) => ({ ...w, ...saved.work }));
+      setActive(saved.active);
     }
     setLibrary(listPosters());
     setReady(true);
   }, []);
 
   useEffect(() => {
-    if (ready) saveDraft({ currentId, name, data });
-  }, [ready, currentId, name, data]);
+    if (ready) saveWorkspace({ active, work });
+  }, [ready, active, work]);
 
   // The off-screen full-size poster is mounted only while exporting; capture it once painted.
   useEffect(() => {
@@ -105,30 +116,25 @@ function Index() {
       toast.error("保存失败：浏览器存储空间不足");
       return;
     }
-    setCurrentId(saved.id);
-    setName(saved.name);
+    patchCurrent({ currentId: saved.id, name: saved.name });
     setLibrary(listPosters());
     toast.success(`已保存「${saved.name}」`);
   };
 
-  const handleDuplicate = (sourceName: string, source: PosterData) => {
+  const handleDuplicate = (sourceName: string, source: AnyPoster) => {
     const copy = duplicatePoster(sourceName, source);
     if (!copy) {
       toast.error("复制失败：浏览器存储空间不足");
       return;
     }
-    setData(clonePoster(copy.data));
-    setName(copy.name);
-    setCurrentId(copy.id);
+    open({ currentId: copy.id, name: copy.name, data: clonePoster(copy.data) });
     setLibrary(listPosters());
     setLibraryOpen(false);
     toast.success(`已复制为新模板「${copy.name}」`);
   };
 
   const handleLoad = (p: SavedPoster) => {
-    setData(clonePoster(p.data));
-    setName(p.name);
-    setCurrentId(p.id);
+    open({ currentId: p.id, name: p.name, data: clonePoster(p.data) });
     setLibraryOpen(false);
     toast.success(`已载入「${p.name}」`);
   };
@@ -136,15 +142,16 @@ function Index() {
   const handleDelete = (p: SavedPoster) => {
     if (!window.confirm(`确定删除「${p.name}」吗？`)) return;
     deletePoster(p.id);
-    if (currentId === p.id) setCurrentId(null);
+    setWork((w) => ({
+      purple: w.purple.currentId === p.id ? { ...w.purple, currentId: null } : w.purple,
+      red: w.red.currentId === p.id ? { ...w.red, currentId: null } : w.red,
+    }));
     setLibrary(listPosters());
   };
 
   const handleReset = () => {
     if (!window.confirm("恢复为原始模板内容？当前未保存的修改会丢失。")) return;
-    setData(createDefaultPoster());
-    setName(DEFAULT_NAME);
-    setCurrentId(null);
+    patchCurrent(defaultWork(active));
     setLibraryOpen(false);
   };
 
@@ -179,9 +186,20 @@ function Index() {
         </div>
       </header>
 
+      <div className="mx-auto max-w-[1500px] px-4 pt-4">
+        <div role="group" aria-label="选择模板" className="grid grid-cols-2 gap-2 sm:inline-grid">
+          {TEMPLATES.map((t) => (
+            <Button key={t.id} variant={active === t.id ? "default" : "outline"} aria-pressed={active === t.id} onClick={() => setActive(t.id)}>
+              <span className={cn("size-3 shrink-0 rounded-full border border-background", t.id === "red" ? "bg-row-red" : "bg-primary")} />
+              {t.label}
+            </Button>
+          ))}
+        </div>
+      </div>
+
       <main className="mx-auto grid max-w-[1500px] gap-6 px-4 py-5 lg:grid-cols-[minmax(0,480px)_minmax(0,1fr)] lg:items-start">
         <section aria-label="编辑区" className="min-w-0">
-          <Editor data={data} onChange={(patch) => setData((d) => ({ ...d, ...patch }))} />
+          {isRed(data) ? <RedEditor data={data} onChange={patchData} /> : <Editor data={data} onChange={patchData} />}
         </section>
 
         <section aria-label="实时预览" ref={previewRef} className="min-w-0 scroll-mt-36 lg:sticky lg:top-24">
@@ -198,7 +216,7 @@ function Index() {
           </div>
           <div className="lg:max-h-[calc(100vh-10.5rem)] lg:overflow-y-auto lg:rounded-lg">
             <div className="mx-auto lg:max-w-[820px]">
-              <PosterPreview data={data} />
+              <PosterPreview key={active} data={data} />
             </div>
           </div>
         </section>
@@ -213,7 +231,7 @@ function Index() {
 
       {exporting ? (
         <div aria-hidden style={{ position: "fixed", left: -20000, top: 0, width: 1280, pointerEvents: "none" }}>
-          <Poster ref={exportRef} data={data} />
+          <AnyPosterView ref={exportRef} data={data} />
         </div>
       ) : null}
 
@@ -234,7 +252,9 @@ function Index() {
                       {p.name}
                       {p.id === currentId ? <span className="ml-2 text-xs font-normal text-primary">当前</span> : null}
                     </p>
-                    <p className="text-xs text-muted-foreground">{new Date(p.updatedAt).toLocaleString("zh-CN")}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {templateLabel(templateOf(p.data))} · {new Date(p.updatedAt).toLocaleString("zh-CN")}
+                    </p>
                   </div>
                   <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
                     <Button size="sm" onClick={() => handleLoad(p)} aria-label={`载入 ${p.name}`}>

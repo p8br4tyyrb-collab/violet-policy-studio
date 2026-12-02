@@ -40,3 +40,22 @@ describe("poster table editing", () => {
     expect(less.leadCount).toBe(1);
   });
 });
+
+describe("poster templates", () => {
+  it("tints one whole row and can clear it again", async () => {
+    const { setRowTone } = await import("@/lib/poster-data");
+    const table = createDefaultPoster().table;
+    const gold = setRowTone(table, 2, "gold");
+    expect(gold.rows[2]?.tone).toBe("gold");
+    expect(gold.rows[1]?.tone).toBeUndefined();
+    expect("tone" in (setRowTone(gold, 2, null).rows[2] ?? {})).toBe(false);
+  });
+
+  it("treats posters saved before the second template as purple", async () => {
+    const { templateOf, defaultWork } = await import("@/lib/poster-templates");
+    expect(templateOf(createDefaultPoster())).toBe("purple");
+    const red = defaultWork("red").data;
+    expect(templateOf(red)).toBe("red");
+    expect(red.table.rows.every((r) => r.cells.length === red.table.columns.length)).toBe(true);
+  });
+});
