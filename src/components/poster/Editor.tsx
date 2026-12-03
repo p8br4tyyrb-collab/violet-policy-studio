@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { newId, type PosterData } from "@/lib/poster-data";
 import { BenefitsFields } from "./BenefitsFields";
 import { big, Field, RemoveButton } from "./fields";
+import { PlanImageImport } from "./PlanImageImport";
 import { TableEditor } from "./TableEditor";
 
 export function Editor({ data, onChange }: { data: PosterData; onChange: (patch: Partial<PosterData>) => void }) {
@@ -79,7 +80,8 @@ export function Editor({ data, onChange }: { data: PosterData; onChange: (patch:
 
       <AccordionItem value="table">
         <AccordionTrigger className="text-base">计划书数据表</AccordionTrigger>
-        <AccordionContent>
+        <AccordionContent className="grid gap-3">
+          <PlanImageImport table={data.table} onImport={(table) => onChange({ table })} />
           <TableEditor table={data.table} onChange={(table) => onChange({ table })} />
         </AccordionContent>
       </AccordionItem>

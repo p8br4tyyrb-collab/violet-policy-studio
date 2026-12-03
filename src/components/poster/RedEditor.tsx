@@ -7,6 +7,7 @@ import { newId, type BenefitItem } from "@/lib/poster-data";
 import type { RedPosterData } from "@/lib/poster-red-data";
 import { BenefitsFields } from "./BenefitsFields";
 import { big, Field, RemoveButton } from "./fields";
+import { PlanImageImport } from "./PlanImageImport";
 import { TableEditor } from "./TableEditor";
 
 function PairList({
@@ -127,6 +128,7 @@ export function RedEditor({ data, onChange }: { data: RedPosterData; onChange: (
           <Field label="右侧说明（小字）">
             <Input className={big} value={data.tableNote} onChange={(e) => onChange({ tableNote: e.target.value })} />
           </Field>
+          <PlanImageImport table={data.table} onImport={(table) => onChange({ table })} />
           <TableEditor rowTones table={data.table} onChange={(table) => onChange({ table })} />
         </AccordionContent>
       </AccordionItem>
