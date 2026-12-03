@@ -54,7 +54,8 @@ export function TableEditor({
   const colName = (i: number) => (table.columns[i]?.title ?? "").replace(/\s+/g, "") || `第${i + 1}列`;
 
   return (
-    <div className="space-y-3">
+    // min-w-0: inside a grid parent the wide table would otherwise stretch this block and nothing could scroll.
+    <div className="min-w-0 max-w-full space-y-3">
       {rowTones ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">{selectedRow ? `第${(sel?.r ?? 0) + 1}行颜色` : "点选一行可设置整行颜色"}</span>
@@ -93,7 +94,8 @@ export function TableEditor({
         </div>
       )}
 
-     <div className="overflow-x-auto touch-pan-x max-w-full rounded-lg border border-border bg-muted/40">
+      {/* No touch-action limit here: the finger must still be able to scroll the page up and down from the table. */}
+      <div className="w-full max-w-full overflow-x-auto overscroll-x-contain rounded-lg border border-border bg-muted/40">
         <table className="min-w-max border-separate border-spacing-1">
           <thead>
             <tr>
